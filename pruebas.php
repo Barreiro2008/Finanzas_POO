@@ -8,7 +8,7 @@ echo "=== Pruebas del Sistema de Finanzas (Integrante 2) ===\n\n";
 
 // 1. Probar que no acepte montos ni límites en 0 o negativos
 try {
-    new Ingreso('Salario', 'Prueba inválida', 0, new DateTimeImmutable('2026-12-01'));
+    new Ingreso('Salario', 'Prueba inválida', 0, '2026-12-01');
     echo "[FALLO] Debió rechazar el monto 0\n";
 } catch (InvalidArgumentException $e) {
     echo "[OK] Rechazó monto inválido: " . $e->getMessage() . "\n";
@@ -23,10 +23,10 @@ try {
 
 // 2. Registrar ingresos y gastos
 $gestor = new GestorFinanzas();
-$gestor->registrarMovimiento(new Ingreso('Salario', 'Pago diciembre', 3000, new DateTimeImmutable('2026-12-01')));
-$gestor->registrarMovimiento(new Gasto('Comida', 'Mercado', 400, new DateTimeImmutable('2026-12-02')));
-$gestor->registrarMovimiento(new Gasto('Comida', 'Almuerzo', 250, new DateTimeImmutable('2026-12-05')));
-$gestor->registrarMovimiento(new Gasto('Transporte', 'Gasolina', 150, new DateTimeImmutable('2026-12-06')));
+$gestor->registrarMovimiento(new Ingreso('Salario', 'Pago diciembre', 3000, '2026-12-01'));
+$gestor->registrarMovimiento(new Gasto('Comida', 'Mercado', 400, '2026-12-02'));
+$gestor->registrarMovimiento(new Gasto('Comida', 'Almuerzo', 250, '2026-12-05'));
+$gestor->registrarMovimiento(new Gasto('Transporte', 'Gasolina', 150, '2026-12-06'));
 
 // 3. Revisar cálculos acumulados
 $totalIngresos = $gestor->calcularTotalIngresos();

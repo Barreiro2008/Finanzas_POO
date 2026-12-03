@@ -75,9 +75,12 @@ class GestorFinanzas
 
         foreach ($this->movimientos as $movimiento) {
             if ($movimiento->getTipo() === TipoMovimiento::GASTO) {
-                $fecha = $movimiento->getFecha();
-                $mesMovimiento = (int) $fecha->format('n');
-                $anioMovimiento = (int) $fecha->format('Y');
+                $timestamp = strtotime($movimiento->getFecha());
+                if ($timestamp === false) {
+                    continue;
+                }
+                $mesMovimiento = (int) date('n', $timestamp);
+                $anioMovimiento = (int) date('Y', $timestamp);
                 $categoriaMovimiento = strtolower(trim($movimiento->getCategoria()));
 
                 if ($mesMovimiento === $mes && $anioMovimiento === $anio && $categoriaMovimiento === $categoriaBuscada) {
