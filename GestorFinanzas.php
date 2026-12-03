@@ -1,194 +1,117 @@
 <?php
 
-declare(strict_types=1);
-
 require_once __DIR__ . '/Movimiento.php';
 require_once __DIR__ . '/Presupuesto.php';
 
-/**
- * Controlador principal del sistema de finanzas personales.
- *
- * Aplica encapsulamiento sobre las colecciones internas de movimientos y
- * presupuestos, y polimorfismo al operar sobre instancias de Movimiento
- * (Ingreso y Gasto).
- */
 class GestorFinanzas
 {
-    /** @var Movimiento[] */
     private array $movimientos = [];
-
-    /** @var array<string, Presupuesto> */
     private array $presupuestos = [];
 
-    /**
-     * Registra un nuevo movimiento financiero (Ingreso o Gasto).
-     */
     public function registrarMovimiento(Movimiento $movimiento): void
     {
         $this->movimientos[] = $movimiento;
     }
 
-    /**
-     * Define o actualiza el presupuesto mensual para una categoría.
-     */
     public function definirPresupuesto(Presupuesto $presupuesto): void
     {
-        $clave = $this->generarClavePresupuesto(
-            $presupuesto->getCategoria(),
-            $presupuesto->getMes(),
-            $presupuesto->getAnio()
-        );
+        $clave = strtolower(trim($presupuesto->getCategoria())) . '|' . $presupuesto->getMes() . '|' . $presupuesto->getAnio();
         $this->presupuestos[$clave] = $presupuesto;
     }
 
-    /**
-     * Calcula la suma acumulada de todos los ingresos registrados.
-     */
     public function calcularTotalIngresos(): float
     {
-        return $this->sumarPorTipo(TipoMovimiento::INGRESO);
+        $total = 0.0;
+        foreach ($this->movimientos as $movimiento) {
+            if ($movimiento->getTipo() === TipoMovimiento::INGRESO) {
+                $total += $movimiento->getMonto();
+            }
+        }
+        return $total;
     }
 
-    /**
-     * Calcula la suma acumulada de todos los gastos registrados.
-     */
     public function calcularTotalGastos(): float
     {
-        return $this->sumarPorTipo(TipoMovimiento::GASTO);
+        $total = 0.0;
+        foreach ($this->movimientos as $movimiento) {
+            if ($movimiento->getTipo() === TipoMovimiento::GASTO) {
+                $total += $movimiento->getMonto();
+            }
+        }
+        return $total;
     }
 
-    /**
-     * Calcula el balance neto usando polimorfismo sobre cada Movimiento.
-     */
     public function calcularBalanceNeto(): float
     {
         $balance = 0.0;
         foreach ($this->movimientos as $movimiento) {
+            // Polimorfismo: cada objeto (Ingreso o Gasto) suma o resta según su clase
             $balance += $movimiento->obtenerImpactoBalance();
         }
         return $balance;
     }
 
-    /**
-     * Calcula el gasto total acumulado agrupado por categoría.
-     *
-     * @return array<string, float>
-     */
     public function calcularGastoPorCategoria(): array
     {
-        $gastosPorCategoria = [];
+        $gastos = [];
 
         foreach ($this->movimientos as $movimiento) {
-            if ($movimiento->getTipo() !== TipoMovimiento::GASTO) {
-                continue;
+            if ($movimiento->getTipo() === TipoMovimiento::GASTO) {
+                $categoria = $movimiento->getCategoria();
+                if (!isset($gastos[$categoria])) {
+                    $gastos[$categoria] = 0.0;
+                }
+                $gastos[$categoria] += $movimiento->getMonto();
             }
-
-            $categoria = $movimiento->getCategoria();
-            if (!isset($gastosPorCategoria[$categoria])) {
-                $gastosPorCategoria[$categoria] = 0.0;
-            }
-            $gastosPorCategoria[$categoria] += $movimiento->getMonto();
         }
 
-        return $gastosPorCategoria;
+        return $gastos;
     }
 
-    /**
-     * Calcula el gasto acumulado de una categoría en un mes y año específicos.
-     */
     public function calcularGastoCategoriaEnMes(string $categoria, int $mes, int $anio): float
     {
-        $categoriaNormalizada = $this->normalizarTexto($categoria);
         $total = 0.0;
+        $categoriaBuscada = strtolower(trim($categoria));
 
         foreach ($this->movimientos as $movimiento) {
-            if ($movimiento->getTipo() !== TipoMovimiento::GASTO) {
-                continue;
-            }
+            if ($movimiento->getTipo() === TipoMovimiento::GASTO) {
+                $fecha = $movimiento->getFecha();
+                $mesMovimiento = (int) $fecha->format('n');
+                $anioMovimiento = (int) $fecha->format('Y');
+                $categoriaMovimiento = strtolower(trim($movimiento->getCategoria()));
 
-            $fecha = $movimiento->getFecha();
-            $mismoMes = (int) $fecha->format('n') === $mes;
-            $mismoAnio = (int) $fecha->format('Y') === $anio;
-            $mismaCategoria = $this->normalizarTexto($movimiento->getCategoria()) === $categoriaNormalizada;
-
-            if ($mismoMes && $mismoAnio && $mismaCategoria) {
-                $total += $movimiento->getMonto();
+                if ($mesMovimiento === $mes && $anioMovimiento === $anio && $categoriaMovimiento === $categoriaBuscada) {
+                    $total += $movimiento->getMonto();
+                }
             }
         }
 
         return $total;
     }
 
-    /**
-     * Verifica qué categorías superaron su límite presupuestado en el mes indicado.
-     *
-     * @return AlertaPresupuesto[]
-     */
     public function verificarPresupuestos(int $mes, int $anio): array
     {
         $alertas = [];
 
         foreach ($this->presupuestos as $presupuesto) {
-            if ($presupuesto->getMes() !== $mes || $presupuesto->getAnio() !== $anio) {
-                continue;
-            }
+            if ($presupuesto->getMes() === $mes && $presupuesto->getAnio() === $anio) {
+                $gasto = $this->calcularGastoCategoriaEnMes($presupuesto->getCategoria(), $mes, $anio);
 
-            $gasto = $this->calcularGastoCategoriaEnMes(
-                $presupuesto->getCategoria(),
-                $mes,
-                $anio
-            );
-
-            if ($gasto > $presupuesto->getLimite()) {
-                $alertas[] = new AlertaPresupuesto(
-                    $presupuesto->getCategoria(),
-                    $gasto,
-                    $presupuesto->getLimite()
-                );
+                if ($gasto > $presupuesto->getLimite()) {
+                    $alertas[] = new AlertaPresupuesto(
+                        $presupuesto->getCategoria(),
+                        $gasto,
+                        $presupuesto->getLimite()
+                    );
+                }
             }
         }
 
         return $alertas;
     }
 
-    /**
-     * Retorna una copia de la lista de movimientos registrados.
-     *
-     * @return Movimiento[]
-     */
     public function obtenerMovimientos(): array
     {
         return $this->movimientos;
-    }
-
-    /**
-     * Retorna una copia de los presupuestos definidos.
-     *
-     * @return Presupuesto[]
-     */
-    public function obtenerPresupuestos(): array
-    {
-        return array_values($this->presupuestos);
-    }
-
-    private function sumarPorTipo(TipoMovimiento $tipo): float
-    {
-        $total = 0.0;
-        foreach ($this->movimientos as $movimiento) {
-            if ($movimiento->getTipo() === $tipo) {
-                $total += $movimiento->getMonto();
-            }
-        }
-        return $total;
-    }
-
-    private function generarClavePresupuesto(string $categoria, int $mes, int $anio): string
-    {
-        return $this->normalizarTexto($categoria) . '|' . $mes . '|' . $anio;
-    }
-
-    private function normalizarTexto(string $texto): string
-    {
-        return strtolower(trim($texto));
     }
 }
