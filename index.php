@@ -6,8 +6,27 @@ require_once __DIR__ . '/GestorFinanzas.php';
 
 session_start();
 
+function cargarDatosEjemplo(GestorFinanzas $gestor): void
+{
+    $anio = (int) date('Y');
+    $mes = (int) date('n');
+    $prefijoFecha = date('Y-m-');
+
+    $gestor->registrarMovimiento(new Ingreso('Salario', 'Nómina mensual', 3000, $prefijoFecha . '01'));
+    $gestor->registrarMovimiento(new Ingreso('Freelance', 'Proyecto web', 500, $prefijoFecha . '05'));
+    $gestor->registrarMovimiento(new Gasto('Comida', 'Supermercado', 450, $prefijoFecha . '02'));
+    $gestor->registrarMovimiento(new Gasto('Comida', 'Restaurante', 200, $prefijoFecha . '06'));
+    $gestor->registrarMovimiento(new Gasto('Transporte', 'Gasolina y bus', 150, $prefijoFecha . '04'));
+    $gestor->registrarMovimiento(new Gasto('Ocio', 'Cine y suscripciones', 100, $prefijoFecha . '07'));
+
+    $gestor->definirPresupuesto(new Presupuesto('Comida', 500, $mes, $anio));
+    $gestor->definirPresupuesto(new Presupuesto('Transporte', 250, $mes, $anio));
+    $gestor->definirPresupuesto(new Presupuesto('Ocio', 150, $mes, $anio));
+}
+
 if (!isset($_SESSION['gestor'])) {
     $_SESSION['gestor'] = new GestorFinanzas();
+    cargarDatosEjemplo($_SESSION['gestor']);
 }
 $gestor = $_SESSION['gestor'];
 
@@ -70,6 +89,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($accion === 'reiniciar') {
             $_SESSION['gestor'] = new GestorFinanzas();
             $_SESSION['flash'] = ['ok', 'Datos reiniciados.'];
+        } elseif ($accion === 'ejemplo') {
+            $nuevoGestor = new GestorFinanzas();
+            cargarDatosEjemplo($nuevoGestor);
+            $_SESSION['gestor'] = $nuevoGestor;
+            $_SESSION['flash'] = ['ok', 'Datos de ejemplo cargados.'];
         }
     } catch (InvalidArgumentException $e) {
         $_SESSION['flash'] = ['error', $e->getMessage()];
@@ -218,8 +242,12 @@ $movimientos = $gestor->obtenerMovimientos();
     </section>
 
     <section>
-        <h2>5. Reiniciar datos</h2>
-        <form method="post">
+        <h2>5. Opciones de datos</h2>
+        <form method="post" style="display:inline-block; margin-right:8px;">
+            <input type="hidden" name="accion" value="ejemplo">
+            <button type="submit">Cargar datos de ejemplo</button>
+        </form>
+        <form method="post" style="display:inline-block;">
             <input type="hidden" name="accion" value="reiniciar">
             <button type="submit">Borrar todos los datos</button>
         </form>
